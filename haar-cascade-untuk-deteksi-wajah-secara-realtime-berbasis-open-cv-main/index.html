@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Dashboard Evaluasi & Deteksi Wajah - Haar Cascade & OpenCV</title>
+    <style>
+      :root {
+        --primary-color: #2c3e50;
+        --accent-color: #3498db;
+        --success-color: #2ecc71;
+        --danger-color: #e74c3c;
+        --bg-color: #f4f7f6;
+      }
+      body {
+        font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+        background: var(--bg-color);
+        margin: 0;
+        padding: 20px;
+        color: #333;
+      }
+      .main-container {
+        max-width: 1000px;
+        margin: auto;
+        background: white;
+        padding: 25px;
+        border-radius: 12px;
+        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.08);
+      }
+      h2 {
+        text-align: center;
+        color: var(--primary-color);
+        margin-bottom: 25px;
+      }
+
+      .alert-banner {
+        background: #fff3cd;
+        color: #856404;
+        padding: 12px;
+        border-radius: 6px;
+        text-align: center;
+        margin-bottom: 15px;
+        border: 1px solid #ffeeba;
+        font-weight: bold;
+      }
+      .alert-banner button {
+        background: #856404;
+        color: white;
+        border: none;
+        padding: 6px 12px;
+        border-radius: 4px;
+        cursor: pointer;
+        margin-left: 10px;
+      }
+
+      .control-panel {
+        background: #fdfefe;
+        padding: 18px;
+        border-radius: 8px;
+        margin-bottom: 20px;
+        border: 1px solid #e2e8f0;
+      }
+      .control-panel label {
+        font-weight: 600;
+        font-size: 14px;
+        color: #4a5568;
+      }
+      .control-panel select {
+        padding: 8px 12px;
+        font-size: 14px;
+        border-radius: 6px;
+        border: 1px solid #cbd5e0;
+        margin-left: 10px;
+        width: 60%;
+        background: white;
+      }
+
+      .content-grid {
+        display: grid;
+        grid-template-columns: 1.2fr 1fr;
+        gap: 20px;
+        align-items: start;
+        margin-bottom: 20px;
+      }
+      .video-box {
+        text-align: center;
+        background: #000;
+        border-radius: 8px;
+        overflow: hidden;
+        border: 3px solid #e2e8f0;
+      }
+      .video-box img {
+        width: 100%;
+        height: auto;
+        display: block;
+      }
+
+      .stats-container {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .stat-card {
+        background: #f8fafc;
+        padding: 15px;
+        border-radius: 8px;
+        border-left: 5px solid var(--accent-color);
+        box-shadow: 0 2px 5px rgba(0, 0, 0, 0.03);
+      }
+      .stat-card.success {
+        border-left-color: var(--success-color);
+      }
+      .stat-card.danger {
+        border-left-color: var(--danger-color);
+      }
+      .stat-title {
+        font-size: 13px;
+        color: #718096;
+        font-weight: 600;
+        text-transform: uppercase;
+      }
+      .stat-value {
+        font-size: 22px;
+        font-weight: bold;
+        color: #2d3748;
+        margin-top: 5px;
+      }
+
+      .btn-action {
+        display: inline-block;
+        text-align: center;
+        background: var(--accent-color);
+        color: white;
+        padding: 10px 18px;
+        text-decoration: none;
+        border-radius: 6px;
+        font-weight: bold;
+        border: none;
+        cursor: pointer;
+        transition: background 0.2s;
+      }
+      .btn-action:hover {
+        background: #2980b9;
+      }
+
+      .snapshot-section {
+        margin-top: 30px;
+        border-top: 2px solid #edf2f7;
+        padding-top: 20px;
+      }
+      .snapshot-grid {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 12px;
+        margin-top: 15px;
+      }
+      .snapshot-card {
+        background: #fff;
+        border: 1px solid #cbd5e0;
+        border-radius: 6px;
+        overflow: hidden;
+        text-align: center;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+      }
+      .snapshot-card img {
+        width: 100%;
+        height: 110px;
+        object-fit: cover;
+        display: block;
+      }
+      .snapshot-time {
+        font-size: 12px;
+        color: #4a5568;
+        padding: 6px;
+        background: #edf2f7;
+        font-weight: bold;
+      }
+
+      .csv-box {
+        background: #f0f4f8;
+        padding: 15px;
+        border-radius: 8px;
+        margin-top: 20px;
+        border: 1px dashed #cbd5e0;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="main-container">
+      <h2>Dashboard Evaluasi & Deteksi Wajah (OpenCV Haar Cascade)</h2>
+
+      <!-- Banner Tombol Aktivasi Suara -->
+      <div class="alert-banner" id="audioBanner">
+        🔊 Klik tombol di samping untuk mengaktifkan suara status wajah:
+        <button onclick="initAudio()">Aktifkan Suara</button>
+      </div>
+
+      <div class="control-panel">
+        <label for="paramSelect">⚙️ Kombinasi Parameter:</label>
+        <select id="paramSelect" onchange="ubahParameter(this.value)">
+          <option value="1">Kombinasi 1 (scaleFactor=1.1, minNeighbors=3, minSize=30x30)</option>
+          <option value="2">Kombinasi 2 (scaleFactor=1.1, minNeighbors=5, minSize=30x30)</option>
+          <option value="3">Kombinasi 3 (scaleFactor=1.2, minNeighbors=3, minSize=30x30)</option>
+          <option value="4">Kombinasi 4 (scaleFactor=1.2, minNeighbors=5, minSize=30x30)</option>
+          <option value="5">Kombinasi 5 (scaleFactor=1.1, minNeighbors=5, minSize=50x50)</option>
+        </select>
+        <span id="statusParam" style="margin-left: 10px; font-weight: bold; color: var(--success-color)"></span>
+      </div>
+
+      <div class="content-grid">
+        <div class="video-box">
+          <img src="{{ url_for('video_feed') }}" alt="Real-Time Face Detection" />
+        </div>
+
+        <div class="stats-container">
+          <div class="stat-card success">
+            <div class="stat-title">Akurasi Deteksi (TP)</div>
+            <div class="stat-value"><span id="accuracy">0.0</span>%</div>
+          </div>
+
+          <div class="stat-card danger">
+            <div class="stat-title">Error Rate (FN)</div>
+            <div class="stat-value"><span id="errorRate">0.0</span>%</div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-title">Total Frame Diproses</div>
+            <div class="stat-value"><span id="totalFrames">0</span> Frame</div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-title">Kecepatan Real-Time</div>
+            <div class="stat-value"><span id="fps">0</span> FPS</div>
+          </div>
+        </div>
+      </div>
+
+      <div style="text-align: center">
+        <a href="/download_csv" class="btn-action">📥 Download Laporan Log CSV (Confusion Matrix & Jarak)</a>
+      </div>
+
+      <div class="csv-box">
+        <h3 style="margin-top: 0; font-size: 16px; color: var(--primary-color)">📊 Analisis & Laporan Otomatis dari File Log CSV</h3>
+        <input type="file" id="csvFileInput" accept=".csv" style="margin-bottom: 10px" />
+        <button class="btn-action" onclick="uploadCSV()">Upload & Hitung Laporan</button>
+
+        <!-- Area Hasil Tampilan Perhitungan Lengkap -->
+        <div id="csvResult" style="margin-top: 15px; display: none; background: white; padding: 15px; border-radius: 6px; border: 1px solid #cbd5e0">
+          <h4 style="margin: 0 0 10px 0; color: var(--primary-color)">Hasil Evaluasi Sistem:</h4>
+          <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; font-size: 14px">
+            <div>📦 Total Frame: <b id="resFrames">0</b></div>
+            <div>🎯 Akurasi: <b id="resAcc" style="color: green">0%</b></div>
+            <div>🔍 Precision: <b id="resPrec">0%</b></div>
+            <div>📈 Recall: <b id="resRec">0%</b></div>
+            <div>⭐ F1-Score: <b id="resF1">0%</b></div>
+            <div>⚡ Detection Rate: <b id="resDet">0%</b></div>
+            <div>🚀 Rata-rata FPS: <b id="resFps">0</b></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="snapshot-section">
+        <h3 style="font-size: 16px; color: var(--primary-color); margin-bottom: 5px">📸 Galeri Jepretan Wajah Otomatis</h3>
+        <p style="font-size: 12px; color: #718096; margin-top: 0">Foto diambil otomatis setiap interval 2 detik saat wajah terdeteksi beserta jam penangkapannya.</p>
+        <div class="snapshot-grid" id="snapshotGrid"></div>
+      </div>
+    </div>
+
+    <script>
+      let audioEnabled = false;
+      let lastSpokenStatus = null;
+      let lastSpeechTime = 0;
+
+      function initAudio() {
+        audioEnabled = true;
+        document.getElementById("audioBanner").style.display = "none";
+        speakText("Suara aktif");
+      }
+
+      function speakText(text) {
+        if (!audioEnabled || !("speechSynthesis" in window)) return;
+        window.speechSynthesis.cancel();
+
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = "id-ID";
+        utterance.rate = 1.0;
+        window.speechSynthesis.speak(utterance);
+      }
+
+      function ubahParameter(paramId) {
+        fetch("/set_param", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ param_id: parseInt(paramId) }),
+        })
+          .then((response) => response.json())
+          .then((data) => {
+            if (data.status === "success") {
+              document.getElementById("statusParam").innerText = "Berhasil diterapkan!";
+              setTimeout(() => {
+                document.getElementById("statusParam").innerText = "";
+              }, 2500);
+            }
+          });
+      }
+
+      function uploadCSV() {
+        const fileInput = document.getElementById("csvFileInput");
+        if (fileInput.files.length === 0) {
+          alert("Pilih file CSV terlebih dahulu!");
+          return;
+        }
+
+        const formData = new FormData();
+        formData.append("file", fileInput.files[0]);
+
+        fetch("/upload_csv", {
+          method: "POST",
+          body: formData,
+        })
+          .then((response) => response.json())
+          .then((data) => {
+            if (data.status === "success") {
+              document.getElementById("csvResult").style.display = "block";
+              document.getElementById("resFrames").innerText = data.total_frames;
+              document.getElementById("resAcc").innerText = data.accuracy + "%";
+              document.getElementById("resPrec").innerText = data.precision + "%";
+              document.getElementById("resRec").innerText = data.recall + "%";
+              document.getElementById("resF1").innerText = data.f1_score + "%";
+              document.getElementById("resDet").innerText = data.detection_rate + "%";
+              document.getElementById("resFps").innerText = data.avg_fps;
+            } else {
+              alert("Gagal memproses CSV: " + data.message);
+            }
+          })
+          .catch((error) => {
+            console.error("Error:", error);
+          });
+      }
+
+      setInterval(() => {
+        fetch("/get_stats")
+          .then((response) => response.json())
+          .then((data) => {
+            document.getElementById("totalFrames").innerText = data.total_frames;
+            document.getElementById("accuracy").innerText = data.accuracy;
+            document.getElementById("errorRate").innerText = data.error_rate;
+            document.getElementById("fps").innerText = data.current_fps;
+
+            if (audioEnabled) {
+              const now = Date.now();
+              const hasFace = data.face_count > 0;
+
+              if (hasFace !== lastSpokenStatus || now - lastSpeechTime >= 4000) {
+                if (hasFace) {
+                  speakText("Wajah terdeteksi");
+                } else {
+                  speakText("Wajah tidak terdeteksi");
+                }
+                lastSpokenStatus = hasFace;
+                lastSpeechTime = now;
+              }
+            }
+
+            const grid = document.getElementById("snapshotGrid");
+            grid.innerHTML = "";
+            if (data.snapshots && data.snapshots.length > 0) {
+              data.snapshots.forEach((snap) => {
+                const card = document.createElement("div");
+                card.className = "snapshot-card";
+                card.innerHTML = `
+                    <img src="data:image/jpeg;base64,${snap.image}" alt="Snapshot Wajah">
+                    <div class="snapshot-time">🕒 ${snap.time}</div>
+                `;
+                grid.appendChild(card);
+              });
+            }
+          });
+      }, 500);
+    </script>
+  </body>
+</html>
